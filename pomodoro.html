@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: #0f0f14;
+    color: #e0e0e0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  .timer-wrapper {
+    position: relative;
+    width: 320px;
+    height: 320px;
+  }
+
+  .timer-ring {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: #2a2a3a;
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: #ff6b6b;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear;
+  }
+
+  .ring-progress.break-mode {
+    stroke: #51cf66;
+  }
+
+  .time-display {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .time {
+    font-size: 72px;
+    font-weight: 200;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+    font-family: "SF Mono", "Fira Code", "JetBrains Mono", monospace;
+  }
+
+  .mode-label {
+    font-size: 14px;
+    color: #888;
+    margin-top: 4px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .controls {
+    display: flex;
+    gap: 16px;
+  }
+
+  .btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2px solid #3a3a4a;
+    background: transparent;
+    color: #e0e0e0;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .btn:hover { border-color: #ff6b6b; color: #ff6b6b; }
+  .btn:active { transform: scale(0.95); }
+
+  .btn-play {
+    width: 72px;
+    height: 72px;
+    font-size: 26px;
+  }
+
+  .btn-play.pause-btn { border-color: #ff6b6b; color: #ff6b6b; }
+
+  .stats {
+    display: flex;
+    gap: 32px;
+    font-size: 13px;
+    color: #666;
+  }
+
+  .stat {
+    text-align: center;
+  }
+
+  .stat-value {
+    font-size: 28px;
+    font-weight: 300;
+    color: #ccc;
+  }
+
+  .stat-label {
+    margin-top: 2px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+
+  .mode-switch {
+    display: flex;
+    gap: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #3a3a4a;
+  }
+
+  .mode-btn {
+    padding: 8px 20px;
+    border: none;
+    background: transparent;
+    color: #888;
+    font-size: 13px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+
+  .mode-btn.active {
+    background: #2a2a3a;
+    color: #e0e0e0;
+  }
+
+  .mode-btn:hover:not(.active) { color: #bbb; }
+
+  .title {
+    font-size: 13px;
+    color: #555;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 400px) {
+    .timer-wrapper { width: 260px; height: 260px; }
+    .time { font-size: 56px; }
+    .btn { width: 48px; height: 48px; font-size: 18px; }
+    .btn-play { width: 60px; height: 60px; font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="title">Pomodoro</div>
+
+  <div class="mode-switch">
+    <button class="mode-btn active" data-mode="work">专注</button>
+    <button class="mode-btn" data-mode="break">休息</button>
+  </div>
+
+  <div class="timer-wrapper">
+    <svg class="timer-ring" viewBox="0 0 200 200">
+      <circle class="ring-bg" cx="100" cy="100" r="92"/>
+      <circle class="ring-progress" id="ring" cx="100" cy="100" r="92"
+              stroke-dasharray="578.05" stroke-dashoffset="0"/>
+    </svg>
+    <div class="time-display">
+      <div class="time" id="time">25:00</div>
+      <div class="mode-label" id="modeLabel">专注</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btnReset" title="重置">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="1 4 1 10 7 10"></polyline>
+        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+      </svg>
+    </button>
+    <button class="btn btn-play" id="btnPlay" title="开始">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+        <polygon points="6,3 20,12 6,21"></polygon>
+      </svg>
+    </button>
+    <button class="btn" id="btnSkip" title="跳过">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="13 17 20 12 13 7 13 17"></polygon>
+        <polygon points="6 17 13 12 6 7 6 17"></polygon>
+      </svg>
+    </button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value" id="sessionCount">0</div>
+      <div class="stat-label">完成</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const WORK_MINUTES = 25;
+const BREAK_MINUTES = 5;
+const CIRCUMFERENCE = 2 * Math.PI * 92; // r=92
+
+const elTime = document.getElementById('time');
+const elModeLabel = document.getElementById('modeLabel');
+const elRing = document.getElementById('ring');
+const elBtnPlay = document.getElementById('btnPlay');
+const elBtnReset = document.getElementById('btnReset');
+const elBtnSkip = document.getElementById('btnSkip');
+const elSessionCount = document.getElementById('sessionCount');
+const modeBtns = document.querySelectorAll('.mode-btn');
+
+let mode = 'work';           // 'work' | 'break'
+let totalSeconds = WORK_MINUTES * 60;
+let remaining = totalSeconds;
+let intervalId = null;
+let sessions = 0;
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+
+function updateDisplay() {
+  elTime.textContent = formatTime(remaining);
+  const fraction = remaining / totalSeconds;
+  const offset = CIRCUMFERENCE * (1 - fraction);
+  elRing.style.strokeDashoffset = offset;
+}
+
+function setMode(newMode) {
+  mode = newMode;
+  stop();
+  totalSeconds = (mode === 'work' ? WORK_MINUTES : BREAK_MINUTES) * 60;
+  remaining = totalSeconds;
+
+  elRing.classList.toggle('break-mode', mode === 'break');
+  elModeLabel.textContent = mode === 'work' ? '专注' : '休息';
+  document.title = `${formatTime(remaining)} — ${mode === 'work' ? '专注' : '休息'}`;
+
+  modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+
+  updateDisplay();
+  setPlayIcon(false);
+}
+
+function setPlayIcon(playing) {
+  elBtnPlay.classList.toggle('pause-btn', playing);
+  elBtnPlay.innerHTML = playing
+    ? `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+         <rect x="5" y="3" width="5" height="18"></rect>
+         <rect x="14" y="3" width="5" height="18"></rect>
+       </svg>`
+    : `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+         <polygon points="6,3 20,12 6,21"></polygon>
+       </svg>`;
+}
+
+function tick() {
+  if (remaining <= 0) return;
+  remaining--;
+  updateDisplay();
+  document.title = `${formatTime(remaining)} — ${mode === 'work' ? '专注' : '休息'}`;
+
+  if (remaining === 0) {
+    finish();
+  }
+}
+
+function play() {
+  if (remaining <= 0) {
+    remaining = totalSeconds;
+    updateDisplay();
+  }
+  intervalId = setInterval(tick, 1000);
+  setPlayIcon(true);
+}
+
+function stop() {
+  clearInterval(intervalId);
+  intervalId = null;
+  setPlayIcon(false);
+}
+
+function finish() {
+  stop();
+  playBeep();
+
+  if (mode === 'work') {
+    sessions++;
+    elSessionCount.textContent = sessions;
+  }
+
+  // Auto-switch mode
+  const nextMode = mode === 'work' ? 'break' : 'work';
+  setMode(nextMode);
+  play();
+}
+
+// Web Audio API beep — no external files needed
+function playBeep() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const notes = [800, 1000, 1200];
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.15 + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(ctx.currentTime + i * 0.15);
+    osc.stop(ctx.currentTime + i * 0.15 + 0.25);
+  });
+}
+
+// Button handlers
+elBtnPlay.addEventListener('click', () => {
+  if (intervalId) { stop(); }
+  else { play(); }
+});
+
+elBtnReset.addEventListener('click', () => {
+  stop();
+  remaining = totalSeconds;
+  updateDisplay();
+  document.title = `${formatTime(remaining)} — ${mode === 'work' ? '专注' : '休息'}`;
+});
+
+elBtnSkip.addEventListener('click', () => {
+  finish();
+});
+
+modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    setMode(btn.dataset.mode);
+  });
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (intervalId) { stop(); } else { play(); }
+  }
+  if (e.code === 'KeyR') { elBtnReset.click(); }
+  if (e.code === 'KeyS') { elBtnSkip.click(); }
+  if (e.code === 'Digit1') { setMode('work'); }
+  if (e.code === 'Digit2') { setMode('break'); }
+});
+
+// Init
+updateDisplay();
+</script>
+</body>
+</html>
